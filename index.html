@@ -468,7 +468,7 @@ const [bx,by]=c.p[lead];const beacon=tag('g',{class:'ja-beacon'},g);tag('circle'
 const eye=c.type==='fox'?tag('circle',{cx:23,cy:43,r:1.7,fill:'#FFF0C8',opacity:0},art):null;
 const sand=c.type==='memory'?[0,1,2].map(j=>tag('circle',{cx:57+j*3,cy:38,r:1.6,fill:'#FFF0C8',opacity:0},art)):[];
 nodes.push({g,c,l,l2,pts,beacon,label,who,desc,sand,eye,animations:[],timer:0});g.addEventListener('click',()=>reveal(i));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();reveal(i)}})});
-function reveal(i){const n=nodes[i],c=n.c; n.animations.forEach(a=>a.cancel());n.animations=[];clearTimeout(n.timer);nodes.forEach((v,j)=>v.g.style.opacity=j===i?'1':'.55');n.beacon.style.opacity=0;
+function reveal(i){window.dispatchEvent(new Event("julivie-constellation"));const n=nodes[i],c=n.c; n.animations.forEach(a=>a.cancel());n.animations=[];clearTimeout(n.timer);nodes.forEach((v,j)=>v.g.style.opacity=j===i?'1':'.55');n.beacon.style.opacity=0;
 const anim=(el,frames,t,d)=>{const a=el.animate(frames,{delay:reduced?0:t,duration:reduced?1:d,fill:'forwards',easing:'ease-in-out'});n.animations.push(a);return a};
 const show=(el,t,d=450)=>anim(el,[{opacity:0},{opacity:1}],t,d);const pulse=(el,t,d=650)=>anim(el,[{filter:'brightness(1)'},{filter:'brightness(2.7) drop-shadow(0 0 7px #F0CD88)'},{filter:'brightness(1)'}],t,d);const draw=(el,t,d=500)=>{let len=el.getTotalLength();return anim(el,[{opacity:0,strokeDasharray:len,strokeDashoffset:len},{opacity:1,strokeDasharray:len,strokeDashoffset:0}],t,d)};
 let pt=c.p.map((_,j)=>j*120),lt=c.e.map((_,j)=>700+j*140),duration=4500;
@@ -491,4 +491,19 @@ function closeMap(){document.body.style.overflow="";panel.classList.remove('ja-v
 open.setAttribute('aria-expanded','false');open.setAttribute('aria-controls','julivieAtlas');open.addEventListener('click',()=>panel.classList.contains('ja-visible')?closeMap():openMap());close.addEventListener('click',closeMap);
 })();
 
+</script><script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getFirestore,collection,addDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const db=getFirestore(initializeApp({"apiKey": "AIzaSyAooqSUciLQNUuP1WYv2mW06NQa2UeHbZU", "authDomain": "julivie-reader.firebaseapp.com", "projectId": "julivie-reader", "storageBucket": "julivie-reader.firebasestorage.app", "messagingSenderId": "620137922145", "appId": "1:620137922145:web:9669fab2ad23772d67b420"}));
+function send(type,chapter=0,value=1){if(navigator.globalPrivacyControl||navigator.doNotTrack==='1'||new URLSearchParams(location.search).has('noanalytics'))return;addDoc(collection(db,'analytics'),{type,chapter,value,createdAt:serverTimestamp()}).catch(e=>console.warn('Analytics:',e.code));}
+let lastActivity=Date.now(), sessionAt=0, current=-1, peak=0, seconds=0, lastTick=Date.now();
+function session(){if(!sessionAt||Date.now()-sessionAt>1800000)send('session');sessionAt=Date.now();}
+function flush(){if(current>=0){send('chapter_progress',current,peak);if(seconds)send('reading_time',current,seconds);}seconds=0;peak=0;}
+function tick(){const now=Date.now(), dt=Math.min(5,Math.floor((now-lastTick)/1000));lastTick=now;const r=document.getElementById('reader');const match=location.hash.match(/^#chapter-(\d+)$/);const n=match&&!r.classList.contains('hidden')?Number(match[1])-1:-1; if(n!==current){flush();current=n;if(n>=0){session();send('chapter_open',n);}}if(n>=0&&!document.hidden&&now-lastActivity<120000){session();const b=document.getElementById('readerBody').getBoundingClientRect();peak=Math.max(peak,Math.max(0,Math.min(100,Math.round((innerHeight-b.top)/Math.max(1,b.height)*100))));seconds+=dt;if(seconds>=60){send('reading_time',n,seconds);seconds=0;}}}
+for(const event of ['pointerdown','scroll','keydown','touchstart'])addEventListener(event,()=>{lastActivity=Date.now()},{passive:true});
+document.addEventListener('click',e=>{if(e.target.closest?.('a.chapter-music-link'))send('music',Math.max(0,current));});
+window.addEventListener('julivie-constellation',()=>send('constellation'));
+window.addEventListener('julivie-complete',()=>send('book_complete'));
+addEventListener('pagehide',()=>{flush();current=-1;});document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();current=-1;}else{lastTick=Date.now();}});
+send('visit');session();tick();setInterval(tick,5000);
 </script></body></html>
